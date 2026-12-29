@@ -4,7 +4,7 @@ import { ru } from "date-fns/locale";
 import { VueDatePicker } from "vue-datepicker";
 
 // Собирает документ правила из понятных полей. Сам ничего не вычисляет —
-// только формирует JSON; корректность и срабатывания считает ядро (wasm).
+// только формирует JSON; корректность и срабатывания считает ядро (sched/core.js).
 const props = defineProps({ modelValue: { type: Object, required: true } });
 const emit = defineEmits(["update:modelValue"]);
 

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { addDays, api, localNow } from "../sched/engine";
 
-// Предпросмотр считает ядро (wasm): ошибки, периодичность, срабатывания.
+// Предпросмотр считает ядро (sched/core.js): ошибки, периодичность, срабатывания.
 const props = defineProps({ rule: { type: Object, required: true } });
 
 const errors = ref([]);

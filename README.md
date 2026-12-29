@@ -1,12 +1,16 @@
 # sched-ui
 
-Vue-пикер расписаний для планировщика
-[`sam-strand-sched/sched`](https://github.com/sam-strand-sched/sched).
+Vue-пикер расписаний для планировщика `sched`.
 
 Вся семантика «когда» (разбор cron, `days`, `from`/`until`, `next`/`between`/
-`count`/`analyze`) — это **WASM-сборка того же Rust-ядра**, что работает на
-сервере. В приложении нет своего cron-парсера: пикер только формирует документ
+`count`/`analyze`) — нативное **JS-ядро** `src/sched/core.js`: без wasm, без
+зависимостей и без загрузки чего-либо по сети. Пикер только формирует документ
 правила, а предпросмотр спрашивает ядро.
+
+Контракт и эталонные ответы — репозиторий
+[`sam-strand-sched/sched-spec`](https://github.com/sam-strand-sched/sched-spec):
+протокол v1 + 87 ручных векторов + 2000 золотых кейсов. Тесты этого
+репозитория гоняют их через `core.js`.
 
 Календарь в режиме «Дни в календаре» — это `vue-datepicker`
 ([Sam-Strand-org/vue-datepicker](https://github.com/Sam-Strand-org/vue-datepicker),
@@ -19,7 +23,7 @@ Vue-пикер расписаний для планировщика
 
 ```text
 org/                       ← корень воркспейса (pnpm-workspace.yaml)
-  sched/                   ← Rust-ядро (cargo)
+  sched-spec/              ← протокол, векторы и эталонные ответы (контракт)
   sched-ui/                ← этот репозиторий
   vue-datepicker/          ← Sam-Strand-org/vue-datepicker
   vite-vue-svg/            ← Sam-Strand-org/vite-vue-svg (нужен для иконок)
@@ -46,8 +50,8 @@ allowBuilds:
 cd ..
 pnpm install                       # ставит зависимости всего воркспейса
 pnpm --filter vite-vue-svg build   # один раз: dist для плагина иконок
-pnpm --filter sched-ui wasm        # wasm-ядро из ../sched → public/sched_core.wasm
 pnpm --filter sched-ui dev         # http://localhost:5173
+pnpm --filter sched-ui test        # векторы и золотой корпус из ../sched-spec
 ```
 
 В `vite.config.js` два неочевидных момента, которые нужны для датапикера:
@@ -81,23 +85,39 @@ pnpm --filter sched-ui dev         # http://localhost:5173
 ## Как устроено
 
 ```text
-src/sched/engine.js                загрузка wasm + ops (validate/rule_next/between/prev/count/analyze)
+src/sched/core.js                  ядро: правило, cron/days/interval/dates/union, handle(запрос, now)
+src/sched/engine.js                обёртка над ядром (validate/next/prev/between/count/analyze) + работа с временем
+src/sched/conformance.mjs          node-раннер: векторы и золотой корпус из sched-spec
 src/components/SchedulePicker.vue  режимы -> документ правила (календарь — vue-datepicker)
 src/components/SchedulePreview.vue ошибки, cadence, срабатывания
 ```
 
-Обмен с wasm — `sched_alloc` / `sched_call` / `sched_free` / `sched_free_result`
-с JSON-строками; контракт описан в `crates/sched-wasm` репозитория `sched`.
+Внутри ядра время — целые секунды «наивного» времени (epoch-секунды через
+UTC-арифметику), поэтому локальный часовой пояс и перевод стрелок расчёт не
+ломают: протокол живёт в локальном серверном времени без зон.
 
-Размер ядра: `scripts/build-wasm.sh` собирает профилем `wasm` (в репозитории
-`sched` — `opt-level = "z"`, LTO, `panic = "abort"`, `strip`) и дополнительно
-прогоняет `wasm-opt -Oz`, если он есть в `PATH`
-(`npm i -g --prefix ~/.local binaryen`). Итог: ~180 КБ файла / ~76 КБ gzip
-вместо ~410 КБ у обычного `--release`.
+Размер ядра: `core.js` — 31 КБ как есть, **14,5 КБ минифицировано, 4,8 КБ gzip**
+(для сравнения: прежняя wasm-сборка того же ядра — 180 КБ файла и 76 КБ gzip).
+
+## Тесты
+
+```bash
+pnpm --filter sched-ui test      # = node src/sched/conformance.mjs
+```
+
+Раннер ищет спеку в `SCHED_SPEC_DIR`, затем в соседнем каталоге `../sched-spec`:
+
+```bash
+git clone https://github.com/sam-strand-sched/sched-spec.git ../sched-spec
+```
+
+Проверяется 86 векторов (частичная сверка ответа) и 2000 золотых кейсов
+(полная сверка; тексты `message`/`reason` контрактом не являются и
+нормализуются перед сравнением).
 
 ## CI
 
-`.github/workflows/ci.yml`: клонирует `sched`, ставит `binaryen` и собирает
-wasm через `scripts/build-wasm.sh`; `vue-datepicker` — публичный пакет. Полной сборки `pnpm build` в CI пока нет:
-для иконок датапикера нужен приватный `vite-vue-svg` — либо сделать его
-публичным, либо добавить токен в секреты.
+`.github/workflows/ci.yml`: клонирует `sched-spec` и гоняет
+`node src/sched/conformance.mjs` (векторы + золотой корпус). Полной сборки
+`pnpm build` в CI пока нет: для иконок датапикера нужен приватный
+`vite-vue-svg` — либо сделать его публичным, либо добавить токен в секреты.

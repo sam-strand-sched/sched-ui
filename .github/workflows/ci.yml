@@ -11,26 +11,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  wasm:
-    name: wasm-ядро
+  spec:
+    name: ядро по sched-spec
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v5
         with:
-          targets: wasm32-unknown-unknown
+          node-version: "22"
 
-      # wasm-ядро живёт в репозитории sam-strand-sched/sched
-      - name: clone sched
-        run: git clone --depth 1 https://github.com/sam-strand-sched/sched.git ../sched
+      # Контракт: протокол + векторы + золотой корпус эталонных ответов
+      - name: clone sched-spec
+        run: git clone --depth 1 https://github.com/sam-strand-sched/sched-spec.git ../sched-spec
 
-      # binaryen (wasm-opt) ужимает ядро ещё на ~25 КБ; без него сборка тоже работает
-      - name: install binaryen
-        run: sudo apt-get update && sudo apt-get install -y binaryen
-
-      - name: build wasm
-        run: bash scripts/build-wasm.sh
+      - name: conformance
+        env:
+          SCHED_SPEC_DIR: ${{ github.workspace }}/../sched-spec
+        run: node src/sched/conformance.mjs
 
   # Сборка приложения в CI пока не гоняется: датапикеру для иконок нужен
   # приватный пакет vite-vue-svg (Sam-Strand-org/vite-vue-svg), а датапикер

@@ -1,19 +1,12 @@
-// Загрузка wasm-ядра sched и обёртка над его вычислительными операциями.
+// Обёртка над вычислительными операциями ядра sched.
 //
-// Вся семантика «когда» — в wasm (тот же Rust, что на сервере). Здесь только
-// передача JSON-строк и разбор ответа: никаких своих cron-парсеров.
+// Ядро — нативный JS (`core.js`): ни wasm, ни загрузки по сети, ни биндингов.
+// Здесь только удобные вызовы с текущим локальным временем и разбор ответа.
 
-let wasm = null;
+import { handle } from "./core.js";
 
-/** Загружает wasm из public/sched_core.wasm и возвращает API. */
-export async function initEngine(url = "/sched_core.wasm") {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`не удалось загрузить ${url}: ${response.status}`);
-  }
-  const bytes = await response.arrayBuffer();
-  const { instance } = await WebAssembly.instantiate(bytes, {});
-  wasm = instance.exports;
+/** Движок уже в бандле: функция осталась ради привычного `await initEngine()`. */
+export async function initEngine() {
   return api;
 }
 
@@ -39,26 +32,7 @@ export function addDays(moment, days) {
 }
 
 function call(request) {
-  if (!wasm) {
-    throw new Error("движок не инициализирован: вызовите initEngine()");
-  }
-  const encoder = new TextEncoder();
-  const data = encoder.encode(JSON.stringify({ ...request, now: localNow() }));
-
-  const ptr = wasm.sched_alloc(data.length);
-  new Uint8Array(wasm.memory.buffer, ptr, data.length).set(data);
-  const resultPtr = wasm.sched_call(ptr, data.length);
-  wasm.sched_free(ptr, data.length);
-
-  // ответ: [длина: u32 LE][UTF-8 JSON]; буфер памяти мог переехать — читаем заново
-  const view = new DataView(wasm.memory.buffer, resultPtr);
-  const length = view.getUint32(0, true);
-  const text = new TextDecoder().decode(
-    new Uint8Array(wasm.memory.buffer, resultPtr + 4, length),
-  );
-  wasm.sched_free_result(resultPtr);
-
-  const response = JSON.parse(text);
+  const response = handle({ ...request, now: localNow() }, null);
   if (!response.ok) {
     const error = new Error(response.error?.message ?? "ошибка планировщика");
     error.code = response.error?.code;
@@ -75,10 +49,9 @@ export const api = {
   /** Предыдущее срабатывание строго до `before`. */
   prev: (rule, before) => call({ op: "prev", rule, before }).occurrence,
   /** Срабатывания в [from, to): { occurrences, truncated }. */
-  between: (rule, from, to, limit = 100) =>
-    call({ op: "between", rule, from, to, limit }),
+  between: (rule, from, to, limit = 100) => call({ op: "between", rule, from, to, limit }),
   /** Сколько срабатываний в [from, to); null — больше, чем cap. */
-  count: (rule, from, to, cap) => call({ op: "count", rule, from, to, cap }).count,
+  count: (rule, from, to, cap = 1_000_000) => call({ op: "count", rule, from, to, cap }).count,
   /** Периодичность: fixed / variable / unknown + дельты. */
   analyze: (rule, from, to) => call({ op: "analyze", rule, from, to }),
 };

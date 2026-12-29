@@ -23,8 +23,7 @@ onMounted(async () => {
     <h1>Планировщик расписаний <small>sched</small></h1>
 
     <p v-if="engineError" class="error">
-      Не удалось загрузить ядро: {{ engineError }}.
-      Соберите его: <code>npm run wasm</code>.
+      Не удалось запустить ядро: {{ engineError }}.
     </p>
 
     <template v-else-if="ready">
@@ -36,6 +35,6 @@ onMounted(async () => {
       </section>
     </template>
 
-    <p v-else class="hint">Загружаю движок…</p>
+    <p v-else class="hint">Готовлю движок…</p>
   </main>
 </template>
