@@ -25,6 +25,10 @@ jobs:
       - name: clone sched
         run: git clone --depth 1 https://github.com/sam-strand-sched/sched.git ../sched
 
+      # binaryen (wasm-opt) ужимает ядро ещё на ~25 КБ; без него сборка тоже работает
+      - name: install binaryen
+        run: sudo apt-get update && sudo apt-get install -y binaryen
+
       - name: build wasm
         run: bash scripts/build-wasm.sh
 

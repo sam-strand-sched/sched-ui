@@ -89,9 +89,15 @@ src/components/SchedulePreview.vue ошибки, cadence, срабатывани
 Обмен с wasm — `sched_alloc` / `sched_call` / `sched_free` / `sched_free_result`
 с JSON-строками; контракт описан в `crates/sched-wasm` репозитория `sched`.
 
+Размер ядра: `scripts/build-wasm.sh` собирает профилем `wasm` (в репозитории
+`sched` — `opt-level = "z"`, LTO, `panic = "abort"`, `strip`) и дополнительно
+прогоняет `wasm-opt -Oz`, если он есть в `PATH`
+(`npm i -g --prefix ~/.local binaryen`). Итог: ~180 КБ файла / ~76 КБ gzip
+вместо ~410 КБ у обычного `--release`.
+
 ## CI
 
-`.github/workflows/ci.yml`: клонирует `sched` (собирает wasm) и
-`vue-datepicker` (публичный). Полной сборки `pnpm build` в CI пока нет:
+`.github/workflows/ci.yml`: клонирует `sched`, ставит `binaryen` и собирает
+wasm через `scripts/build-wasm.sh`; `vue-datepicker` — публичный пакет. Полной сборки `pnpm build` в CI пока нет:
 для иконок датапикера нужен приватный `vite-vue-svg` — либо сделать его
 публичным, либо добавить токен в секреты.
