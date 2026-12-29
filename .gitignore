@@ -1,0 +1,4 @@
+node_modules/
+dist/
+public/sched_core.wasm
+.DS_Store
