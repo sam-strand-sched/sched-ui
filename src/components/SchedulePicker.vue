@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
-import DaysCalendar from "./DaysCalendar.vue";
+import { ru } from "date-fns/locale";
+import { VueDatePicker } from "vue-datepicker";
 
 // Собирает документ правила из понятных полей. Сам ничего не вычисляет —
 // только формирует JSON; корректность и срабатывания считает ядро (wasm).
@@ -32,11 +33,24 @@ const minuteOfHour = ref(0);
 const everyHours = ref(2);
 const monthDay = ref(1);
 const weekdays = ref(["mon", "tue", "wed", "thu", "fri"]);
-const pickedDays = ref([]);
+const pickedDates = ref([]);
 const pickedTimesText = ref("09:00");
 const customExpr = ref("0 9 * * mon-fri");
 const fromDate = ref("");
 const untilDate = ref("");
+
+/** Date (из датапикера) → локальная дата "YYYY-MM-DD". */
+function isoDate(date) {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Выбранные в датапикере дни → отсортированные строки "YYYY-MM-DD". */
+const pickedDays = computed(() =>
+  (Array.isArray(pickedDates.value) ? pickedDates.value : [])
+    .map((value) => (value instanceof Date ? isoDate(value) : isoDate(new Date(value))))
+    .sort(),
+);
 
 /** "HH:MM" → [часы, минуты] */
 function splitTime(value) {
@@ -174,7 +188,14 @@ function toggleWeekday(value) {
       </template>
 
       <template v-if="mode === 'days'">
-        <DaysCalendar v-model="pickedDays" />
+        <VueDatePicker
+          v-model="pickedDates"
+          :multi-dates="true"
+          :inline="true"
+          :auto-apply="true"
+          :enable-time-picker="false"
+          :locale="ru"
+        />
         <label>
           Времена суток (через запятую)
           <input v-model="pickedTimesText" type="text" placeholder="09:00, 18:00" />

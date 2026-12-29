@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  wasm:
+    name: wasm-ядро
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -20,17 +21,15 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-
       # wasm-ядро живёт в репозитории sam-strand-sched/sched
       - name: clone sched
         run: git clone --depth 1 https://github.com/sam-strand-sched/sched.git ../sched
 
-      - run: npm install --no-audit --no-fund
-
       - name: build wasm
-        run: npm run wasm
+        run: bash scripts/build-wasm.sh
 
-      - run: npm run build
+  # Сборка приложения в CI пока не гоняется: датапикеру для иконок нужен
+  # приватный пакет vite-vue-svg (Sam-Strand-org/vite-vue-svg), а датапикер
+  # берётся из исходников (dist не хранится). Чтобы включить:
+  #   - сделать vite-vue-svg и vite-preset публичными, ИЛИ
+  #   - добавить секрет с токеном, у которого есть доступ к Sam-Strand-org.
