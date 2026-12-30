@@ -25,6 +25,7 @@ Vue-пикер расписаний для планировщика `sched`.
 org/                       ← корень воркспейса (pnpm-workspace.yaml)
   sched-spec/              ← протокол, векторы и эталонные ответы (контракт)
   sched-ui/                ← этот репозиторий
+  date-time/               ← date-time-js (формат моментов для ClickHouse)
   vue-datepicker/          ← Sam-Strand-org/vue-datepicker
   vite-vue-svg/            ← Sam-Strand-org/vite-vue-svg (нужен для иконок)
   vite-preset/             ← Sam-Strand-org/vite-preset (для сборки датапикера)
@@ -80,6 +81,8 @@ pnpm --filter sched-ui test        # векторы и золотой корпу
 - ошибки протокола (`validate`);
 - периодичность: фиксированный / переменный / неизвестный + интервал (`analyze`);
 - сколько срабатываний за 30 дней и их список (`count`, `between`);
+- календарь с точками на днях, где есть срабатывания, и временами по выбранному
+  дню (`ScheduleCalendar`, `between`);
 - итоговый JSON документа правила.
 
 ## Как устроено
@@ -88,8 +91,9 @@ pnpm --filter sched-ui test        # векторы и золотой корпу
 src/sched/core.js                  ядро: правило, cron/days/interval/dates/union, handle(запрос, now)
 src/sched/engine.js                обёртка над ядром (validate/next/prev/between/count/analyze) + работа с временем
 src/sched/conformance.mjs          node-раннер: векторы и золотой корпус из sched-spec
-src/components/SchedulePicker.vue  режимы -> документ правила (календарь — vue-datepicker)
-src/components/SchedulePreview.vue ошибки, cadence, срабатывания
+src/components/SchedulePicker.vue   режимы -> документ правила (календарь — vue-datepicker)
+src/components/ScheduleCalendar.vue календарь с точками срабатываний и временами дня
+src/components/SchedulePreview.vue  ошибки, cadence, срабатывания
 ```
 
 Внутри ядра время — целые секунды «наивного» времени (epoch-секунды через

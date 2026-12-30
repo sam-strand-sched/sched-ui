@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
-import { addDays, api, localNow } from "../sched/engine";
+import { addDays, api, formatSeconds, localNow } from "../sched/engine";
+import ScheduleCalendar from "./ScheduleCalendar.vue";
 
 // Предпросмотр считает ядро (sched/core.js): ошибки, периодичность, срабатывания.
 const props = defineProps({ rule: { type: Object, required: true } });
@@ -15,17 +16,6 @@ const count = ref(null);
 const HORIZON_DAYS = 30;
 const ANALYSIS_DAYS = 90;
 const LIMIT = 200;
-
-function formatSeconds(seconds) {
-  const parts = [];
-  let rest = seconds;
-  for (const [label, size] of [["д", 86_400], ["ч", 3600], ["м", 60], ["с", 1]]) {
-    const value = Math.floor(rest / size);
-    if (value) parts.push(`${value}${label}`);
-    rest %= size;
-  }
-  return parts.join(" ") || "0с";
-}
 
 const cadenceText = computed(() => {
   const analysis = cadence.value;
@@ -101,6 +91,8 @@ onMounted(refresh);
         Срабатываний за {{ HORIZON_DAYS }} дн.:
         <strong>{{ count === null ? `больше ${LIMIT}` : count }}</strong>
       </p>
+
+      <ScheduleCalendar :rule="rule" />
 
       <ol v-if="occurrences.length" class="occurrences">
         <li v-for="occurrence in occurrences" :key="occurrence">

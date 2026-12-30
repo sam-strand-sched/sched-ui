@@ -53,10 +53,10 @@ function buildMoment(year, month, day, hour = 0, minute = 0, second = 0) {
   return z * DAY + hour * 3600 + minute * 60 + second;
 }
 
-/** Полный момент `YYYY-MM-DDTHH:MM:SS` — так задаются поля правила. */
+/** Полный момент поля правила: `T` или пробел, как у `date-time`. */
 export function parseMoment(text) {
   if (typeof text !== "string") return null;
-  const match = MOMENT_T_RE.exec(text);
+  const match = MOMENT_T_RE.exec(text) || MOMENT_SPACE_RE.exec(text);
   if (!match) return null;
   const [, y, mo, d, h, mi, s] = match.map(Number);
   return buildMoment(y, mo, d, h, mi, s);

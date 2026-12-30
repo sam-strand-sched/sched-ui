@@ -3,6 +3,7 @@
 // Ядро — нативный JS (`core.js`): ни wasm, ни загрузки по сети, ни биндингов.
 // Здесь только удобные вызовы с текущим локальным временем и разбор ответа.
 
+import { toDateTime } from "date-time";
 import { handle } from "./core.js";
 
 /** Движок уже в бандле: функция осталась ради привычного `await initEngine()`. */
@@ -15,13 +16,10 @@ export function localNow() {
   return formatLocal(new Date());
 }
 
-/** `Date` → `YYYY-MM-DDTHH:MM:SS` в локальном времени. */
+/** `Date` → `YYYY-MM-DDTHH:MM:SS` в локальном времени (через `date-time`). */
 export function formatLocal(date) {
-  const pad = (value) => String(value).padStart(2, "0");
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-  );
+  const value = toDateTime(date);
+  return value ? value.replace(" ", "T") : "";
 }
 
 /** Прибавляет дни к моменту протокола. */
@@ -29,6 +27,34 @@ export function addDays(moment, days) {
   const date = new Date(moment);
   date.setDate(date.getDate() + days);
   return formatLocal(date);
+}
+
+/** Момент протокола (без смещения) → Date с теми же «стенными» числами. */
+export function parseLocal(moment) {
+  const match = String(moment ?? "").match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/,
+  );
+  if (!match) return null;
+  return new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4] ?? 0),
+    Number(match[5] ?? 0),
+    Number(match[6] ?? 0),
+  );
+}
+
+/** Длительность в секундах → короткая запись вида «1д 2ч 3м». */
+export function formatSeconds(seconds) {
+  const parts = [];
+  let rest = seconds;
+  for (const [label, size] of [["д", 86_400], ["ч", 3600], ["м", 60], ["с", 1]]) {
+    const value = Math.floor(rest / size);
+    if (value) parts.push(`${value}${label}`);
+    rest %= size;
+  }
+  return parts.join(" ") || "0с";
 }
 
 function call(request) {
@@ -55,3 +81,13 @@ export const api = {
   /** Периодичность: fixed / variable / unknown + дельты. */
   analyze: (rule, from, to) => call({ op: "analyze", rule, from, to }),
 };
+
+/** Срабатывания правила в [from, to) как Date с «стенными» числами. */
+export function occurrencesBetween(rule, from, to, limit = 100_000) {
+  try {
+    const result = api.between(rule, formatLocal(from), formatLocal(to), limit);
+    return (result.occurrences ?? []).map(parseLocal).filter(Boolean);
+  } catch {
+    return [];
+  }
+}

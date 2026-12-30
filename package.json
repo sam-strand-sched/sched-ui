@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "date-fns": "^4.4.0",
+    "date-time": "workspace:*",
     "vue": "^3.5.13",
     "vue-datepicker": "workspace:*"
   },
